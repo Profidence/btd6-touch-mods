@@ -2,9 +2,11 @@
 
 All of these changes were written by Claude, an AI, in December 2026. [CREDITS.md](CREDITS.md) has the exact version each mod started from.
 
-## Copy/Paste Towers, Faster Forward and Time Machine
+## Copy/Paste Towers, Faster Forward, In-Game Hero Switch and Time Machine
 
 - Keyboard shortcuts removed; buttons in the game added instead.
+- Copy/Paste Towers' Paste button is always there, and gray until a tower has been copied.
+- In-Game Hero Switch has a menu with all your heroes instead of going through them one by one, and says why when the hero can't be changed.
 - Time Machine saves on Android, writes in the background, and can't leave half-written files behind.
 
 ## Useful Utilities

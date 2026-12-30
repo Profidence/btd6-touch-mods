@@ -13,22 +13,25 @@ internal static class TouchUI
 {
     private const float TowerMenuWidth = 1080;
     private const float Margin = 20;
-    private const int MaxFailures = 3;
+    private const int MaxFailures = 10;
 
     private static int failures;
+    private static float retryAt;
 
     /// <summary>
-    /// Runs a mod's update during a match. If it keeps failing it's stopped until the next match, instead of filling
-    /// the log every frame.
+    /// Runs a mod's update during a match. After an error it waits a bit longer each time before trying again, because
+    /// parts of the game can still be loading. If it keeps failing it's stopped until the next match, instead of
+    /// filling the log every frame.
     /// </summary>
     public static void Update(Action update)
     {
         if (InGame.instance == null || InGame.Bridge == null)
         {
             failures = 0;
+            retryAt = 0;
             return;
         }
-        if (failures >= MaxFailures) return;
+        if (failures >= MaxFailures || Time.unscaledTime < retryAt) return;
 
         try
         {
@@ -37,6 +40,7 @@ internal static class TouchUI
         catch (Exception e)
         {
             failures++;
+            retryAt = Time.unscaledTime + failures;
             MelonLogger.Warning($"Update failed ({failures}/{MaxFailures}): {e}");
         }
     }
@@ -56,6 +60,33 @@ internal static class TouchUI
             MelonLogger.Warning($"A button failed: {e}");
         }
     }
+
+    /// <summary>
+    /// Sets a text as it is. Otherwise the game replaces words that it has its own translation for, such as "Details",
+    /// which becomes "Details:".
+    /// </summary>
+    public static ModHelperText SetExactText(this ModHelperText text, string value)
+    {
+        text.Text.AutoLocalize = false;
+        text.Text.localizeKey = "";
+        text.Text.SetText(value);
+        return text;
+    }
+
+    /// <summary>
+    /// Whether the finger (or the mouse) is on something
+    /// </summary>
+    public static bool IsTouched(ModHelperComponent component)
+    {
+        var canvas = component.GetComponentInParent<Canvas>().rootCanvas;
+        return RectTransformUtility.RectangleContainsScreenPoint(component.RectTransform, Input.mousePosition,
+            canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera);
+    }
+
+    /// <summary>
+    /// The same as <see cref="MenuPosition"/>, but for a menu that's anchored to the top right corner
+    /// </summary>
+    public static Vector2 TopMenuPosition => new(MenuPosition.x, -Margin);
 
     /// <summary>
     /// Where to put a menu that's anchored to the map's bottom right corner. If a tower's own menu is open there, that

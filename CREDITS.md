@@ -6,6 +6,7 @@ The mods were made by [doombubbles](https://github.com/doombubbles), with contri
 | --- | --- | --- | --- |
 | `CopyPasteTowers` | [copy-paste-towers](https://github.com/doombubbles/copy-paste-towers) | commit `2a29416` | GPL-3.0 |
 | `FasterForward` | [faster-forward](https://github.com/doombubbles/faster-forward) | commit `41d1b98` | GPL-3.0 |
+| `InGameHeroSwitch` | [in-game-hero-switch](https://github.com/doombubbles/in-game-hero-switch) | commit `95c5fa9` | GPL-3.0 |
 | `TimeMachine` | [time-machine](https://github.com/doombubbles/time-machine) | commit `c94a939` | GPL-3.0 |
 | `UsefulUtilities` | [useful-utilities](https://github.com/doombubbles/useful-utilities) | commit `505430f` | GPL-3.0 |
 

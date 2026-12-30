@@ -13,6 +13,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), and a `libs` 
 ```sh
 dotnet build -c Release CopyPasteTowers
 dotnet build -c Release FasterForward
+dotnet build -c Release InGameHeroSwitch
 dotnet build -c Release TimeMachine
 dotnet build -c Release UsefulUtilities
 ```
