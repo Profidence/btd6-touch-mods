@@ -30,14 +30,14 @@ Don't sign in to your main Ninja Kiwi account in a modded game. It can get accou
 
 ## Credits
 
-**I didn't write any of this code.** The mods are doombubbles' work, modified with Claude AI (made by Anthropic). I asked for what I wanted, tested it on my phone and reported what broke.
+**I didn't write any of this code.** It's the work of doombubbles and the people below, modified with Claude AI (made by Anthropic). I asked for what I wanted, tested it on my phone and reported what broke.
 
 | Mod | Made by | What Claude AI was used for |
 | --- | --- | --- |
-| [Copy/Paste Towers](https://github.com/doombubbles/copy-paste-towers) | **doombubbles** | Modified it: buttons in the game instead of keyboard shortcuts, new icons |
-| [Faster Forward](https://github.com/doombubbles/faster-forward) | **doombubbles** | Modified it: a speed button and menu instead of keyboard shortcuts |
+| [Copy/Paste Towers](https://github.com/doombubbles/copy-paste-towers) | **doombubbles**, with a contribution from **AnakinSkywalker066** | Modified it: buttons in the game instead of keyboard shortcuts, new icons |
+| [Faster Forward](https://github.com/doombubbles/faster-forward) | **doombubbles**, with a contribution from **FeeNiiX** | Modified it: a speed button and menu instead of keyboard shortcuts |
 | [Time Machine](https://github.com/doombubbles/time-machine) | **doombubbles** | Modified it: works from the pause menu, saves properly on Android |
-| [Useful Utilities](https://github.com/doombubbles/useful-utilities) | **doombubbles** | Modified it: bigger charts button and icon, faster charts and upgrade queue, fixes |
+| [Useful Utilities](https://github.com/doombubbles/useful-utilities) | **doombubbles**, with a contribution from **oatsfx** and features ported from [Helpful Additions](https://github.com/Baydock/Helpful-Additions) by **Baydock** | Modified it: bigger charts button and icon, faster charts and upgrade queue, fixes |
 
 They run on [BTD Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper) by **gurrenm3**, **doombubbles** and contributors, and [LemonLoader](https://github.com/LemonLoader/MelonLoader) by the **LemonLoader** team.
 

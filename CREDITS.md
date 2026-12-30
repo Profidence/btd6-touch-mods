@@ -1,6 +1,6 @@
 # Credits
 
-The mods were made by [doombubbles](https://github.com/doombubbles). The changes to them, listed in [CHANGES.md](CHANGES.md), were written by Claude, an AI made by Anthropic.
+The mods were made by [doombubbles](https://github.com/doombubbles), with contributions from AnakinSkywalker066 (Copy/Paste Towers), FeeNiiX (Faster Forward) and oatsfx (Useful Utilities). Useful Utilities also has features doombubbles ported from [Helpful Additions](https://github.com/Baydock/Helpful-Additions) by Baydock. The changes to them, listed in [CHANGES.md](CHANGES.md), were written by Claude, an AI made by Anthropic.
 
 | Mod | Original | Based on | License |
 | --- | --- | --- | --- |
