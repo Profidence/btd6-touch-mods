@@ -1,0 +1,48 @@
+# Touch versions of BTD6 mods
+
+Four Bloons TD 6 mods by [doombubbles](https://github.com/doombubbles), changed to work on an Android phone with buttons in the game instead of a keyboard.
+
+> **Not made or supported by doombubbles.** Please don't report problems with these versions to them. If you play on a PC, get the originals: the links are in the table.
+>
+> **Modified with Claude AI.** See [Credits](#credits) for who made what.
+
+| Mod | Original | What it does on a phone |
+| --- | --- | --- |
+| Copy/Paste Towers | [copy-paste-towers](https://github.com/doombubbles/copy-paste-towers) | A Copy button in the tower menu and a Paste button at the top right, with the price |
+| Faster Forward | [faster-forward](https://github.com/doombubbles/faster-forward) | A speed button next to the play button |
+| Time Machine | [time-machine](https://github.com/doombubbles/time-machine) | Go back to any round from the pause menu or the defeat screen |
+| Useful Utilities | [useful-utilities](https://github.com/doombubbles/useful-utilities) | Bigger Charts button for damage meters and incoming bloons, and many small extras |
+
+Made for BTD6 58.2 with BTD Mod Helper 3.6.15, and tested on one phone, a Galaxy Note 20 Ultra with Android 13.
+
+## Install
+
+1. Patch your game with the [BTD6 Mod Patcher](https://github.com/Profidence/btd6-android-modding).
+2. Download the `.dll` files you want from the [Releases page](../../releases).
+3. Put them in `Internal storage/MelonLoader/com.ninjakiwi.bloonstd6/Mods` and restart the game.
+
+Don't sign in to your main Ninja Kiwi account in a modded game. It can get accounts flagged.
+
+## Good to know
+
+- **Useful Utilities:** the letters on the shop buttons are its "Hotkey Display" setting, which you can turn off. To use Upgrade Queueing without a Shift key, set its mode to "Any".
+- **Jukebox:** only `.ogg` and `.wav` files work on Android.
+
+## Credits
+
+**I didn't write any of this code.** The mods are doombubbles' work, modified with Claude AI (made by Anthropic). I asked for what I wanted, tested it on my phone and reported what broke.
+
+| Mod | Made by | What Claude AI was used for |
+| --- | --- | --- |
+| [Copy/Paste Towers](https://github.com/doombubbles/copy-paste-towers) | **doombubbles** | Modified it: buttons in the game instead of keyboard shortcuts, new icons |
+| [Faster Forward](https://github.com/doombubbles/faster-forward) | **doombubbles** | Modified it: a speed button and menu instead of keyboard shortcuts |
+| [Time Machine](https://github.com/doombubbles/time-machine) | **doombubbles** | Modified it: works from the pause menu, saves properly on Android |
+| [Useful Utilities](https://github.com/doombubbles/useful-utilities) | **doombubbles** | Modified it: bigger charts button and icon, faster charts and upgrade queue, fixes |
+
+They run on [BTD Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper) by **gurrenm3**, **doombubbles** and contributors, and [LemonLoader](https://github.com/LemonLoader/MelonLoader) by the **LemonLoader** team.
+
+None of these people were involved in this project, so please don't ask them for help with it. [CHANGES.md](CHANGES.md) lists the changes, and [CREDITS.md](CREDITS.md) has the exact versions.
+
+## License
+
+[GNU GPL v3](LICENSE), like the originals.

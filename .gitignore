@@ -1,0 +1,18 @@
+bin/
+obj/
+out/
+.vs/
+.idea/
+
+# The game's and the loader's files. Never publish these: the game's belong to Ninja Kiwi.
+libs/
+Il2CppAssemblies/
+*.apk
+*.so
+global-metadata.dat
+
+# Signing keys. Whoever has one can publish an update in your name.
+*.keystore
+*.jks
+*.pem
+keystore-pass.txt

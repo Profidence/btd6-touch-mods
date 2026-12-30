@@ -1,0 +1,23 @@
+<Project>
+  <!-- libs/ holds the game's and the loader's files. They can't be shared here; BUILDING.md says where to get them. -->
+  <PropertyGroup>
+    <LibsDir Condition="'$(LibsDir)' == ''">$(MSBuildThisFileDirectory)libs/</LibsDir>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <NoWarn>CS1591;CS8632;CS1701;CS1702</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Shared/*.cs" Condition="'$(MSBuildProjectName)' != 'TimeMachine'" />
+    <EmbeddedResource Include="Icon.png" />
+    <Reference Include="$(LibsDir)Il2CppAssemblies/*.dll" Private="false" />
+    <Reference Include="$(LibsDir)Btd6ModHelper.dll" Private="false" />
+    <Reference Include="$(LibsDir)net6/MelonLoader.dll;$(LibsDir)net6/0Harmony.dll;$(LibsDir)net6/Il2CppInterop.Runtime.dll;$(LibsDir)net6/Il2CppInterop.Common.dll" Private="false" />
+  </ItemGroup>
+</Project>
