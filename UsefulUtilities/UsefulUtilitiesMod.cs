@@ -68,6 +68,14 @@ public class UsefulUtilitiesMod : BloonsTD6Mod
         }
     }
 
+    public override void OnLateUpdate()
+    {
+        foreach (var usefulUtility in UsefulUtilities.Values)
+        {
+            usefulUtility.TryUpdate(true);
+        }
+    }
+
     public override void OnRoundStart()
     {
         Meters.GetRoundData();

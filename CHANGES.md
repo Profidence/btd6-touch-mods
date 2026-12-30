@@ -15,5 +15,6 @@ All of these changes were written by Claude, an AI, in December 2026. [CREDITS.m
 - The Bloons chart only creates the icons that can be seen.
 - The upgrade queue only redraws when it changes, and is emptied after a match.
 - New jukebox files are found without restarting. Only `.ogg` and `.wav` are used, because Windows decodes the rest.
+- Mod Helper's Change Rounds button, which was an empty circle, has an icon, and doesn't overlap its menu anymore.
 - An error in one utility doesn't stop the others.
 - Smaller fixes in Monkey Auto Renamer, Sandbox Round End, Set Slider Values and Tower Selecting.

@@ -70,13 +70,14 @@ public abstract class UsefulUtility : NamedModContent, IModSettings
     /// <summary>
     /// Keeps an error in one utility from stopping the others, and from filling the log every frame
     /// </summary>
-    internal void TryUpdate()
+    internal void TryUpdate(bool late = false)
     {
         if (updateFailures >= 3) return;
 
         try
         {
-            OnUpdate();
+            if (late) OnLateUpdate();
+            else OnUpdate();
         }
         catch (Exception e)
         {
@@ -86,6 +87,10 @@ public abstract class UsefulUtility : NamedModContent, IModSettings
     }
 
     public virtual void OnUpdate()
+    {
+    }
+
+    public virtual void OnLateUpdate()
     {
     }
 
