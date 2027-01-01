@@ -18,10 +18,9 @@ Made for BTD6 58.2 with BTD Mod Helper 3.6.15, and tested on one phone, a Galaxy
 
 ## Install
 
-1. Patch your game with the [BTD6 Mod Patcher](https://github.com/Profidence/btd6-android-modding).
+1. Patch your game with the [BTD6 Mod Patcher](https://github.com/Profidence/btd6-android-modding). If you patched it before, install the newest patcher and open it once, which makes late rounds lag less.
 2. Download the `.dll` files you want from the [Releases page](../../releases).
 3. Put them in `Internal storage/MelonLoader/com.ninjakiwi.bloonstd6/Mods` and restart the game.
-4. For less lag, also replace `BTD6AndroidSupport.dll` in that folder with the one from the Releases page. The patcher put an older version there.
 
 Don't sign in to your main Ninja Kiwi account in a modded game. It can get accounts flagged.
 
