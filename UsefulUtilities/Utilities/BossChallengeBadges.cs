@@ -18,7 +18,20 @@ namespace UsefulUtilities.Utilities;
 
 public class BossChallengeBadges : ToggleableUtility
 {
-    public static bool Active { get; set; }
+    public static bool Active
+    {
+        get;
+        set
+        {
+            field = value;
+            used |= value;
+        }
+    }
+
+    /// <summary>
+    /// Until the button is used for the first time, there's nothing to change on the maps
+    /// </summary>
+    private static bool used;
 
     protected override bool DefaultEnabled => true;
 
@@ -63,6 +76,8 @@ public class BossChallengeBadges : ToggleableUtility
         [HarmonyPrefix]
         internal static void Prefix(MapButton __instance)
         {
+            if (!used) return;
+
             __instance.medals.SetActive(true);
             __instance.button.enabled = true;
         }
@@ -70,6 +85,8 @@ public class BossChallengeBadges : ToggleableUtility
         [HarmonyPostfix]
         internal static void Postfix(MapButton __instance)
         {
+            if (!used) return;
+
             var bossBadges = __instance.gameObject.GetComponentInChildrenByName<ModHelperPanel>("BossBadges");
 
             __instance.medals.SetActive(!Active);

@@ -5,6 +5,7 @@ using BTD_Mod_Helper.Extensions;
 using HarmonyLib;
 using Il2CppAssets.Scripts.Models;
 using Il2CppAssets.Scripts.Models.ServerEvents;
+using Il2CppAssets.Scripts.Models.Towers;
 using Il2CppAssets.Scripts.Models.TowerSets;
 using Il2CppAssets.Scripts.Unity;
 using Il2CppAssets.Scripts.Unity.Bridge;
@@ -38,10 +39,25 @@ public static class InGameHeroSwitchUtility
             if (string.IsNullOrEmpty(current)) return false;
             if (InGameHeroSwitchMod.SwitchIfPlaced) return true;
 
-            var hero = InGame.Bridge.Model.GetTowerWithName(current);
+            var hero = GetHero(current);
             var inventory = InGame.instance.GetTowerInventory();
             return hero != null && inventory != null && inventory.GetTowerInventoryRemaining(hero) != 0;
         }
+    }
+
+    private static (IntPtr Game, string? Name, TowerModel? Model) lastHero;
+
+    /// <summary>
+    /// Keeps the last one, because this gets checked several times a second and there are thousands of towers to look in
+    /// </summary>
+    private static TowerModel? GetHero(string name)
+    {
+        var game = InGame.Bridge.Model;
+        if (lastHero.Game != game.Pointer || lastHero.Name != name)
+        {
+            lastHero = (game.Pointer, name, game.GetTowerWithName(name));
+        }
+        return lastHero.Model;
     }
 
     private static PlayerInfo? Player

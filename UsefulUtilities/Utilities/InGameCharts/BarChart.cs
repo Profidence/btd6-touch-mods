@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using BTD_Mod_Helper.Api.Components;
 using BTD_Mod_Helper.Api.Enums;
@@ -13,7 +14,15 @@ namespace UsefulUtilities.Utilities.InGameCharts;
 [RegisterTypeInIl2Cpp(false)]
 public class BarChart(IntPtr ptr) : ModHelperScrollPanel(ptr)
 {
+    private const double MaxMilliseconds = 6;
+
     public int barHeight = 75;
+
+    /// <summary>
+    /// Making a bar takes a few milliseconds on a phone. If there are many new ones, only some are made and this is true.
+    /// Updating the chart again in the next frame makes more of them.
+    /// </summary>
+    public bool unfinished;
 
     public readonly Il2CppSystem.Collections.Generic.Dictionary<string, Bar> activeBars = new();
     public readonly Il2CppSystem.Collections.Generic.Stack<Bar> inactiveBars = new();
@@ -118,8 +127,16 @@ public class BarChart(IntPtr ptr) : ModHelperScrollPanel(ptr)
             activeBars[id].UpdateFromInfo(barInfo, maxValue);
         }
 
-        foreach (var (id, barInfo) in newBars)
+        unfinished = false;
+        var time = Stopwatch.StartNew();
+        foreach (var (id, barInfo) in newBars.OrderByDescending(pair => pair.Value.Sort ?? pair.Value.Value))
         {
+            if (time.Elapsed.TotalMilliseconds > MaxMilliseconds)
+            {
+                unfinished = true;
+                break;
+            }
+
             var bar = inactiveBars.Count > 0 ? inactiveBars.Pop() : CreateBar();
             bar.SetParent(ScrollContent);
             bar.root = this;
@@ -142,7 +159,8 @@ public class BarChart(IntPtr ptr) : ModHelperScrollPanel(ptr)
 
         foreach (var bar in activeBars.Values().OrderBy(BarOrdering))
         {
-            bar.transform.SetSiblingIndex(index--);
+            if (bar.transform.GetSiblingIndex() != index) bar.transform.SetSiblingIndex(index);
+            index--;
         }
     }
 }

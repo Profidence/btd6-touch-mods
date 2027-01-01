@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using BTD_Mod_Helper.Api.Components;
+using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Attributes;
-using BTD_Mod_Helper.Api.Enums;
 using Il2CppTMPro;
 using MelonLoader;
 using UnityEngine;
@@ -11,60 +9,118 @@ using UnityEngine.UI;
 
 namespace UsefulUtilities.Utilities.InGameCharts;
 
-public record struct IconsBarInfo(BarInfo BarInfo, float[] Positions);
+/// <param name="BarInfo"></param>
+/// <param name="Times">When to show an icon, sorted</param>
+/// <param name="Start">The time at the left side of the bar</param>
+/// <param name="End">The time at the right side of the bar</param>
+public record struct IconsBarInfo(BarInfo BarInfo, float[] Times, float Start, float End);
 
 /// <summary>
-/// A bar with an icon for every bloon, along a line that's usually much longer than the window.
-/// A late round has hundreds of them, so there are only as many icons as can be seen at once, moved to where they're needed.
+/// A bar with icons for the bloons, along a line that's usually much longer than the window.
+/// There are only as many icons as can be seen at once, moved to where they're needed.
 /// </summary>
 [RegisterTypeInIl2Cpp(false)]
 public class IconsBar(IntPtr ptr) : Bar(ptr)
 {
     private const float IconScale = 1.5f;
 
-    private readonly List<ModHelperImage> icons = [];
-    private readonly List<float> iconPositions = [];
-    private int shownIcons;
-    private string? shownSprite;
-    private float[] positions = [];
+    private sealed class Icon(Image image, RectTransform rect)
+    {
+        public readonly Image Image = image;
+        public readonly RectTransform Rect = rect;
+        public string? Sprite;
+        public int Index = -1;
+        public bool Shown;
+
+        public void Show(bool show)
+        {
+            if (show == Shown) return;
+            Shown = show;
+            Image.gameObject.SetActive(show);
+        }
+    }
+
+    private RectTransform holder = null!;
+    private Icon?[] icons = [];
+    private float[] times = [];
+    private float start;
+    private string? sprite;
 
     public static new IconsBar Create(int height)
     {
-        var iconsBar = Bar.Create<IconsBar>(height);
-
-        // The icons take the place of both of these
-        iconsBar.icon.gameObject.Destroy();
-        iconsBar.bar.SetActive(false);
+        // The icons take the place of the bar
+        var iconsBar = Bar.Create<IconsBar>(height, false);
 
         iconsBar.label.RectTransform.pivot = new Vector2(1, 0.5f);
         iconsBar.label.Text.horizontalAlignment = HorizontalAlignmentOptions.Right;
 
+        // Everything in here is skipped when the chart gets laid out, because this isn't part of a layout itself
+        iconsBar.holder = iconsBar.AddPlainObject("Icons", iconsBar.transform);
+        iconsBar.holder.SetAsFirstSibling();
+        iconsBar.holder.anchorMin = Vector2.zero;
+        iconsBar.holder.anchorMax = Vector2.one;
+        iconsBar.holder.offsetMin = iconsBar.holder.offsetMax = Vector2.zero;
+
         return iconsBar;
     }
 
-    [HideFromIl2Cpp]
-    public void UpdateFromInfo(IconsBarInfo iconsBarInfo)
+    /// <summary>
+    /// The first one in a sorted list that's later than a time
+    /// </summary>
+    internal static int FirstAt(float[] sorted, float time)
     {
-        positions = iconsBarInfo.Positions;
+        int low = 0, high = sorted.Length;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (sorted[middle] > time) high = middle;
+            else low = middle + 1;
+        }
+        return low;
+    }
 
-        LayoutElement.minWidth = LayoutElement.preferredWidth = Math.Max(400, positions.Max()) +
+    /// <summary>
+    /// Mod Helper's own components call it every frame, which adds up with hundreds of them
+    /// </summary>
+    [HideFromIl2Cpp]
+    private RectTransform AddPlainObject(string objectName, Transform parent)
+    {
+        var plain = new GameObject(objectName, Il2CppType.Of<RectTransform>()) { layer = gameObject.layer };
+        var rect = plain.transform.Cast<RectTransform>();
+        rect.SetParent(parent, false);
+        return rect;
+    }
+
+    [HideFromIl2Cpp]
+    public void UpdateFromInfo(IconsBarInfo info)
+    {
+        if (info.Times != times)
+        {
+            times = info.Times;
+            foreach (var icon in icons)
+            {
+                if (icon != null) icon.Index = -1;
+            }
+        }
+
+        sprite = info.BarInfo.Icon;
+        start = info.Start;
+        // The icons stay where they are in here while time passes, and this moves instead
+        holder.offsetMin = holder.offsetMax = new Vector2(times[0] - start, 0);
+
+        LayoutElement.minWidth = LayoutElement.preferredWidth = Math.Max(400, info.End - start) +
                                                                 ModHelperWindow.Margin +
                                                                 amount.Text.preferredWidth +
                                                                 label.Text.preferredWidth;
-
-        var sprite = iconsBarInfo.BarInfo.Icon;
-        if (sprite == shownSprite) return;
-        shownSprite = sprite;
-        foreach (var image in icons)
-        {
-            image.Image.SetSprite(sprite);
-        }
     }
 
     /// <summary>
     /// Call after the layout is up to date
     /// </summary>
-    public void Refresh()
+    /// <param name="hasTime">Whether there's time left in this frame to make another icon or change its picture</param>
+    /// <returns>Whether all icons that can be seen are there. If not, call it again in the next frame.</returns>
+    [HideFromIl2Cpp]
+    public bool Refresh(Func<bool> hasTime)
     {
         var view = root.RectTransform;
         var viewRect = view.rect;
@@ -80,46 +136,71 @@ public class IconsBar(IntPtr ptr) : Bar(ptr)
         var min = RectTransform.InverseTransformPoint(view.TransformPoint(viewRect.min));
         var max = RectTransform.InverseTransformPoint(view.TransformPoint(viewRect.max));
 
-        var count = 0;
+        int first = 0, end = 0;
         if (bounds.yMax >= min.y && bounds.yMin <= max.y)
         {
-            foreach (var position in positions)
-            {
-                // The position is the icon's right edge
-                var x = bounds.xMin + position;
-                if (x < min.x || x - barHeight * IconScale > max.x) continue;
+            // An icon's right edge is at its time
+            first = FirstAt(times, min.x - bounds.xMin + start);
+            end = Math.Max(first, FirstAt(times, max.x - bounds.xMin + start + barHeight * IconScale));
+        }
 
-                if (count == icons.Count) AddIcon();
-                if (iconPositions[count] != position)
-                {
-                    icons[count].RectTransform.anchoredPosition = new Vector2(position, 0);
-                    iconPositions[count] = position;
-                }
-                count++;
+        // Every bloon keeps the same icon for as long as it can be seen
+        if (end - first > icons.Length)
+        {
+            Array.Resize(ref icons, end - first + 8);
+            foreach (var icon in icons)
+            {
+                if (icon != null) icon.Index = -1;
             }
         }
 
-        for (var i = shownIcons; i < count; i++) icons[i].SetActive(true);
-        for (var i = count; i < shownIcons; i++) icons[i].SetActive(false);
-        shownIcons = count;
+        var finished = true;
+        for (var i = first; i < end; i++)
+        {
+            ref var icon = ref icons[i % icons.Length];
+            if (icon is { Shown: true } && icon.Index == i && icon.Sprite == sprite) continue;
+
+            if ((icon == null || icon.Sprite != sprite) && !hasTime())
+            {
+                finished = false;
+                if (icon != null) icon.Index = -1;
+                continue;
+            }
+
+            icon ??= CreateIcon();
+            if (icon.Sprite != sprite)
+            {
+                icon.Sprite = sprite;
+                icon.Image.SetSprite(sprite);
+            }
+            icon.Index = i;
+            icon.Rect.anchoredPosition = new Vector2(times[i] - times[0], 0);
+            icon.Show(true);
+        }
+
+        foreach (var icon in icons)
+        {
+            if (icon != null && (icon.Index < first || icon.Index >= end)) icon.Show(false);
+        }
+
+        return finished;
     }
 
-    private void AddIcon()
+    [HideFromIl2Cpp]
+    private Icon CreateIcon()
     {
-        var image = AddImage(new Info("Icon" + icons.Count, InfoPreset.FillParent), shownSprite);
-        image.Image.type = Image.Type.Sliced;
-        image.Image.pixelsPerUnitMultiplier = 3;
-        image.transform.SetAsFirstSibling();
-
-        var rect = image.RectTransform;
+        var rect = AddPlainObject("Icon", holder);
         rect.anchorMin = new Vector2(0, 0);
         rect.anchorMax = new Vector2(0, 1);
         rect.pivot = new Vector2(1, 0.5f);
         rect.sizeDelta = new Vector2(barHeight, 0);
         rect.localScale = IconScale * Vector3.one;
-        image.SetActive(false);
 
-        icons.Add(image);
-        iconPositions.Add(float.NaN);
+        var image = rect.gameObject.AddComponent<Image>();
+        image.type = Image.Type.Sliced;
+        image.pixelsPerUnitMultiplier = 3;
+        image.raycastTarget = false;
+
+        return new Icon(image, rect) { Shown = true };
     }
 }

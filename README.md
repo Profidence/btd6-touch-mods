@@ -21,12 +21,14 @@ Made for BTD6 58.2 with BTD Mod Helper 3.6.15, and tested on one phone, a Galaxy
 1. Patch your game with the [BTD6 Mod Patcher](https://github.com/Profidence/btd6-android-modding).
 2. Download the `.dll` files you want from the [Releases page](../../releases).
 3. Put them in `Internal storage/MelonLoader/com.ninjakiwi.bloonstd6/Mods` and restart the game.
+4. For less lag, also replace `BTD6AndroidSupport.dll` in that folder with the one from the Releases page. The patcher put an older version there.
 
 Don't sign in to your main Ninja Kiwi account in a modded game. It can get accounts flagged.
 
 ## Good to know
 
-- **Useful Utilities:** the letters on the shop buttons are its "Hotkey Display" setting, which you can turn off. To use Upgrade Queueing without a Shift key, set its mode to "Any".
+- **Useful Utilities:** to use Upgrade Queueing without a Shift key, set its mode to "Any".
+- **Fast Forward slows down by itself** when your phone can't keep up. To always use the full speed, turn off "Stay Smooth" in Faster Forward's settings.
 - **Jukebox:** only `.ogg` and `.wav` files work on Android.
 
 ## Credits
@@ -38,7 +40,7 @@ Don't sign in to your main Ninja Kiwi account in a modded game. It can get accou
 | [Copy/Paste Towers](https://github.com/doombubbles/copy-paste-towers) | **doombubbles**, with a contribution from **AnakinSkywalker066** | Modified it: buttons in the game instead of keyboard shortcuts, new icons |
 | [Faster Forward](https://github.com/doombubbles/faster-forward) | **doombubbles**, with a contribution from **FeeNiiX** | Modified it: a speed button and menu instead of keyboard shortcuts |
 | [In-Game Hero Switch](https://github.com/doombubbles/in-game-hero-switch) | **doombubbles** | Modified it: a button and a menu instead of keyboard shortcuts |
-| [Time Machine](https://github.com/doombubbles/time-machine) | **doombubbles** | Modified it: works from the pause menu, saves properly on Android |
+| [Time Machine](https://github.com/doombubbles/time-machine) | **doombubbles** | Modified it: works from the pause menu, saves properly on Android, no stops when saving or pausing |
 | [Useful Utilities](https://github.com/doombubbles/useful-utilities) | **doombubbles**, with a contribution from **oatsfx** and features ported from [Helpful Additions](https://github.com/Baydock/Helpful-Additions) by **Baydock** | Modified it: bigger charts button and icon, faster charts and upgrade queue, fixes |
 
 They run on [BTD Mod Helper](https://github.com/gurrenm3/BTD-Mod-Helper) by **gurrenm3**, **doombubbles** and contributors, and [LemonLoader](https://github.com/LemonLoader/MelonLoader) by the **LemonLoader** team.

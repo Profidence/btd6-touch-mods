@@ -24,6 +24,19 @@ using Il2CppSystem.Collections.Generic;
 namespace TimeMachine;
 
 /// <summary>
+/// Keep the save that the game makes for itself after a round
+/// </summary>
+[HarmonyPatch(typeof(InGame), nameof(InGame.CreateCurrentMapSave))]
+internal static class InGame_CreateCurrentMapSave
+{
+    internal static (int Frame, int Round, string? Id, MapSaveDataModel? Save) Last;
+
+    [HarmonyPostfix]
+    private static void Postfix(int highestCompletedRound, string mapSaveId, MapSaveDataModel? __result) =>
+        Last = (UnityEngine.Time.frameCount, highestCompletedRound, mapSaveId, __result);
+}
+
+/// <summary>
 /// Save the time machine data after each round
 /// </summary>
 [HarmonyPatch(typeof(InGame), nameof(InGame.RoundEnd))]
@@ -54,8 +67,18 @@ internal static class PauseScreen_Open
     {
         if (InGameData.CurrentGame.IsSandbox || InGameData.CurrentGame.selectedMode == "MapEditor") return;
         var mainPanel = __instance.sidePanel.transform.parent.gameObject;
-        TimeMachineMod.CreateTimelineUI(mainPanel);
+        Timeline.Open(mainPanel, 0);
     }
+}
+
+/// <summary>
+/// Keep the timeline for the next time. This isn't called if another menu only covers the pause screen.
+/// </summary>
+[HarmonyPatch(typeof(PauseScreen), nameof(PauseScreen.Close))]
+internal static class PauseScreen_Close
+{
+    [HarmonyPrefix]
+    private static void Prefix() => Timeline.PutAway();
 }
 
 /// <summary>
@@ -67,7 +90,7 @@ internal static class DefeatScreen_Open
     [HarmonyPostfix]
     private static void Postfix(DefeatScreen __instance)
     {
-        TimeMachineMod.CreateTimelineUI(__instance.regularObject, -50);
+        Timeline.Open(__instance.regularObject, -50);
     }
 }
 
@@ -80,7 +103,7 @@ internal static class BossDefeatScreen_Open
     [HarmonyPostfix]
     private static void Postfix(BossDefeatScreen __instance)
     {
-        TimeMachineMod.CreateTimelineUI(__instance.commonPanel.gameObject, -50);
+        Timeline.Open(__instance.commonPanel.gameObject, -50);
     }
 }
 
@@ -93,7 +116,7 @@ internal static class RogueDefeatScreen_Open
     [HarmonyPostfix]
     private static void Postfix(RogueDefeatScreen __instance)
     {
-        TimeMachineMod.CreateTimelineUI(__instance.commonPanel.gameObject, -50);
+        Timeline.Open(__instance.commonPanel.gameObject, -50);
     }
 }
 
@@ -142,7 +165,7 @@ internal static class FrontierDefeatScreen_Open
     [HarmonyPostfix]
     private static void Postfix(FrontierDefeatScreen __instance)
     {
-        TimeMachineMod.CreateTimelineUI(__instance.commonPanel.gameObject, -50);
+        Timeline.Open(__instance.commonPanel.gameObject, -50);
     }
 }
 

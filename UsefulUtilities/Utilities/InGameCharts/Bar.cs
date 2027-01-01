@@ -4,6 +4,7 @@ using BTD_Mod_Helper.Api.Enums;
 using Il2CppInterop.Runtime.Attributes;
 using Il2CppTMPro;
 using MelonLoader;
+using MobileUI;
 using UnityEngine;
 using UnityEngine.UI;
 namespace UsefulUtilities.Utilities.InGameCharts;
@@ -32,7 +33,7 @@ public class Bar(IntPtr ptr) : ModHelperPanel(ptr)
 
     public static Bar Create(int height) => Create<Bar>(height);
 
-    public static T Create<T>(int height) where T : Bar
+    public static T Create<T>(int height, bool withBar = true) where T : Bar
     {
         var bar = Create<T>(new Info("BarPanel")
         {
@@ -40,10 +41,13 @@ public class Bar(IntPtr ptr) : ModHelperPanel(ptr)
         });
         bar.barHeight = height;
 
-        bar.bar = bar.AddImage(new Info("Bar", InfoPreset.FillParent),
-            VanillaSprites.ByName[InGameCharts.BarTexture]);
-        bar.bar.Image.type = Image.Type.Sliced;
-        bar.bar.Image.pixelsPerUnitMultiplier = 3;
+        if (withBar)
+        {
+            bar.bar = bar.AddImage(new Info("Bar", InfoPreset.FillParent),
+                VanillaSprites.ByName[InGameCharts.BarTexture]);
+            bar.bar.Image.type = Image.Type.Sliced;
+            bar.bar.Image.pixelsPerUnitMultiplier = 3;
+        }
 
         bar.label = bar.AddText(new Info("Label")
         {
@@ -64,12 +68,16 @@ public class Bar(IntPtr ptr) : ModHelperPanel(ptr)
         }, "", 50, TextAlignmentOptions.MidlineRight);
         bar.amount.Text.EnableAutoSizing(50, 25);
 
-        bar.icon = bar.AddImage(new Info("Icon", height)
+        if (withBar)
         {
-            Anchor = new Vector2(0, 0.5f),
-            Pivot = new Vector2(0, .5f)
-        }, "");
+            bar.icon = bar.AddImage(new Info("Icon", height)
+            {
+                Anchor = new Vector2(0, 0.5f),
+                Pivot = new Vector2(0, .5f)
+            }, "");
+        }
 
+        TouchUI.StopUpdates(bar);
         return bar;
     }
 
@@ -81,8 +89,11 @@ public class Bar(IntPtr ptr) : ModHelperPanel(ptr)
             name = lastId = barInfo.Id;
         }
 
-        bar.RectTransform.anchorMax = new Vector2((float) (barInfo.Value / maxValue), 1);
-        bar.Image.color = barInfo.Color ?? Color.white;
+        if (bar != null)
+        {
+            bar.RectTransform.anchorMax = new Vector2((float) (barInfo.Value / maxValue), 1);
+            bar.Image.color = barInfo.Color ?? Color.white;
+        }
 
         if (barInfo.Label != lastLabel)
         {

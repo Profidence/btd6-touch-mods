@@ -32,7 +32,10 @@ internal static class ChartsButton
         // The dock is made again for every match, and puts itself back when the screen changes
         dock.startMenu.parentComponent = button;
         if (dock.startButton.gameObject.activeSelf) dock.startButton.SetActive(false);
-        dock.transform.localScale = DockScale * Vector3.one;
+        if (!Mathf.Approximately(dock.transform.localScale.x, DockScale))
+        {
+            dock.transform.localScale = DockScale * Vector3.one;
+        }
     });
 
     /// <summary>
@@ -44,6 +47,7 @@ internal static class ChartsButton
             new Action(() => TouchUI.Press(ToggleMenu)));
         button.AddImage(new Info("Icon", 0, 30, 190, 160), ModContent.GetTextureGUID<UsefulUtilitiesMod>("Charts"));
         button.AddText(new Info("Text", 0, -80, 220, 75), "Charts", 58).EnableAutoSizing(58);
+        TouchUI.StopUpdates(Strip.Panel!);
     }
 
     private static void ToggleMenu()

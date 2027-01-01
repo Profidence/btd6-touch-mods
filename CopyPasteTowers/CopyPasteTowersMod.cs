@@ -90,6 +90,7 @@ public class CopyPasteTowersMod : BloonsTD6Mod
             copyButton = ModHelperButton.Create(new Info("CopyTower", 150), VanillaSprites.BlueBtnCircleSmall,
                 new Action(() => TouchUI.Press(CopySelected)));
             copyButton.AddImage(new Info("Icon", 105), ModContent.GetTextureGUID<CopyPasteTowersMod>("Copy"));
+            TouchUI.StopUpdates(copyButton);
         }
 
         // Some towers have a different theme, which is a separate object
@@ -99,7 +100,11 @@ public class CopyPasteTowersMod : BloonsTD6Mod
             copyButton.transform.SetAsLastSibling();
         }
 
-        copyButton.transform.localPosition = UnderInfoButton(theme);
+        var position = UnderInfoButton(theme);
+        if (Vector3.Distance(copyButton.transform.localPosition, position) > 0.5f)
+        {
+            copyButton.transform.localPosition = position;
+        }
         copyButton.SetActive(true);
     }
 
@@ -146,6 +151,7 @@ public class CopyPasteTowersMod : BloonsTD6Mod
             costText = panel.AddText(new Info("Cost", 0, PasteHeight - 90, 370, 90), "", 75);
             costText.EnableAutoSizing(75);
             costText.SetActive(false);
+            TouchUI.StopUpdates(panel);
             pasteShown = default;
         }
 

@@ -60,20 +60,102 @@ public class Bloons : ModWindow, IModSettings
 
     public static Spawner Spawner => InGame.Bridge.Simulation.Map.spawner;
 
+    // Icons that are closer together than this would only cover each other
+    private const float MinGap = 30;
+
+    /// <summary>
+    /// All Bloons of one kind in a round. The times are sorted.
+    /// </summary>
+    private sealed record BloonGroup(string Bloon, float[] Times, float[] IconTimes);
+
     public static DateTimeOffset lastChartUpdate = DateTimeOffset.Now;
+
+    private static readonly Dictionary<(string, bool), BarInfo> Infos = new();
+    private static (int Round, BloonGroup[] Groups) preview = (-1, []);
+    private static (int Rounds, BloonGroup[] Groups) live = (0, []);
+    private static bool unfinished;
 
     public override bool DontAddToStartMenu => !InGameCharts.BloonRounds;
 
     public override void OnUpdate()
     {
-        if (lastChartUpdate.AddMilliseconds(1000f / InGameCharts.ChartUpdateFPS) >= DateTimeOffset.Now) return;
+        if (!unfinished &&
+            lastChartUpdate.AddMilliseconds(1000f / InGameCharts.ChartUpdatesPerSecond) >= DateTimeOffset.Now) return;
         lastChartUpdate = DateTimeOffset.Now;
 
+        unfinished = false;
         foreach (var window in ActiveWindows)
         {
             UpdateData(window);
+            unfinished |= window.GetComponent<BloonsData>().changed;
         }
     }
+
+    public static void ClearData()
+    {
+        Infos.Clear();
+        preview = (-1, []);
+        live = (0, []);
+    }
+
+    /// <summary>
+    /// Reading the game's list is slow with hundreds of Bloons, so it's only done once for a round
+    /// </summary>
+    private static BloonGroup[] GetGroups(IEnumerable<BloonEmissionModel> emissions) => emissions
+        .Select(emission => (Bloon: emission.bloon, Time: emission.time))
+        .GroupBy(emission => emission.Bloon, emission => emission.Time)
+        .Select(group =>
+        {
+            var times = group.ToArray();
+            Array.Sort(times);
+
+            var iconTimes = new List<float>();
+            foreach (var time in times)
+            {
+                if (iconTimes.Count == 0 || time - iconTimes[^1] >= MinGap) iconTimes.Add(time);
+            }
+
+            return new BloonGroup(group.Key, times, iconTimes.ToArray());
+        })
+        .ToArray();
+
+    private static BloonGroup[] GetPreview(int round)
+    {
+        if (round < 0) return [];
+
+        if (round != preview.Round)
+        {
+            var manager = Spawner.roundManager;
+            var max = manager.GetMaxRound();
+            preview = (round, max != -1 && round >= max ? [] : GetGroups(manager.GetRoundEmissions(round)));
+        }
+        return preview.Groups;
+    }
+
+    /// <summary>
+    /// The game takes Bloons off its list once they appear. Which ones are left can be told from their times too, so the
+    /// list only has to be read again if more were added or removed than that.
+    /// </summary>
+    private static BloonGroup[] GetLive(float now)
+    {
+        var rounds = 0;
+        var left = 0;
+        foreach (var (round, data) in Spawner.roundData)
+        {
+            rounds = HashCode.Combine(rounds, round);
+            left += data.emissions.Count;
+        }
+
+        if (rounds != live.Rounds || Math.Abs(left - live.Groups.Sum(group => CountLeft(group, now))) > 3)
+        {
+            live = (rounds, GetGroups(Spawner.roundData.Values().SelectMany(data => data.emissions.ToArray())));
+        }
+        return live.Groups;
+    }
+
+    private static int CountLeft(BloonGroup group, float now) => group.Times.Length - IconsBar.FirstAt(group.Times, now);
+
+    public override void StartMenuEntryClicked() => ChartWindows.Open(this);
 
     public override void ModifyWindow(ModHelperWindow window)
     {
@@ -211,96 +293,71 @@ public class Bloons : ModWindow, IModSettings
         data.compactChart.SetActive(data.compact);
 
         var round = Spawner.CurrentRound;
-        IEnumerable<BloonEmissionModel> emissions;
-        int startTime;
 
         if (data.changed)
         {
             window.GetDescendent<ModHelperPanel>("SetRoundSection")?.SetActive(!data.live);
         }
 
+        var stillUnfinished = false;
         try
         {
+            BloonGroup[] groups;
+            float start;
             if (data.live && Spawner.roundsActive && Spawner.roundData.Count > 0)
             {
-                emissions = Spawner.roundData.Values().SelectMany(rd => rd.emissions.ToArray());
-                startTime = InGame.Bridge.ElapsedTime;
+                start = InGame.Bridge.ElapsedTime;
+                groups = GetLive(start);
             }
             else
             {
                 round = data.live ? Spawner.roundsActive ? round + 1 : round : data.round - 1;
+                if (round == data.lastRound && !data.changed) return;
 
-                if (round < 0)
-                {
-                    emissions = [];
-                    startTime = 0;
-                }
-                else if (round != data.lastRound || data.changed)
-                {
-                    if (Spawner.roundManager.GetMaxRound() != -1 && round >= Spawner.roundManager.GetMaxRound())
-                    {
-                        emissions = [];
-                    }
-                    else
-                    {
-                        emissions = Spawner.roundManager.GetRoundEmissions(round);
-                    }
-
-                    startTime = -100;
-                }
-                else
-                {
-                    return;
-                }
+                start = -100;
+                groups = GetPreview(round);
             }
+
+            var left = groups
+                .Select(group => (Group: group, Count: CountLeft(group, start)))
+                .Where(item => item.Count > 0)
+                .Select(item => (item.Group, Info: GetInfo(item.Group.Bloon, item.Count, data.hideBloonNames)));
 
             if (data.compact)
             {
-                data.compactChart.UpdateBarsFromInfo(GetInfo(emissions, data.hideBloonNames));
+                data.compactChart.UpdateBarsFromInfo(left.Select(item => item.Info).ToArray());
+                stillUnfinished = data.compactChart.unfinished;
             }
             else
             {
-                data.chart.UpdateBarsFromInfo(GetInfo(emissions, startTime, data.hideBloonNames));
+                data.chart.UpdateBarsFromInfo(left
+                    .Select(item => new IconsBarInfo(item.Info, item.Group.IconTimes, start, item.Group.Times[^1]))
+                    .ToArray());
+                stillUnfinished = data.chart.unfinished;
             }
         }
         finally
         {
             data.lastRound = round;
-            data.changed = false;
+            data.changed = stillUnfinished;
         }
     }
 
-
-    public static IconsBarInfo[] GetInfo(IEnumerable<BloonEmissionModel> emissions, int startTime, bool hideNames) =>
-        emissions
-            .GroupBy(emission => emission.bloon)
-            .Select(group => new IconsBarInfo
-            {
-                BarInfo = GetInfo(group.Key, group.Count(), hideNames),
-                Positions = group
-                    .Select(emission => emission.time - startTime)
-                    .ToArray(),
-            })
-            .ToArray();
-
-    public static BarInfo[] GetInfo(IEnumerable<BloonEmissionModel> emissions, bool hideNames) =>
-        emissions
-            .GroupBy(emission => emission.bloon)
-            .Select(group => GetInfo(group.Key, group.Count(), hideNames))
-            .ToArray();
-
     public static BarInfo GetInfo(string bloonId, int count, bool hideNames)
     {
-        var bloon = Game.instance.model.GetBloon(bloonId);
-        return new BarInfo
+        if (!Infos.TryGetValue((bloonId, hideNames), out var info))
         {
-            Id = bloon.name,
-            Icon = bloon.icon.AssetGUID,
-            Label = hideNames ? "" : BloonName(bloon),
-            Color = new Color(0, 0, 0, 0),
-            Sort = bloon.danger,
-            Value = count
-        };
+            var bloon = Game.instance.model.GetBloon(bloonId);
+            Infos[(bloonId, hideNames)] = info = new BarInfo
+            {
+                Id = bloon.name,
+                Icon = bloon.icon.AssetGUID,
+                Label = hideNames ? "" : BloonName(bloon),
+                Color = new Color(0, 0, 0, 0),
+                Sort = bloon.danger
+            };
+        }
+        return info with { Value = count };
     }
 
     public static string BloonName(BloonModel bloon) => new[]
@@ -321,6 +378,8 @@ public class Bloons : ModWindow, IModSettings
 
     public override bool SaveWindow(ModHelperWindow window, ref JObject saveData)
     {
+        if (ChartWindows.IsClosed(window)) return false;
+
         saveData = JObject.FromObject(window.GetComponent<BloonsData>());
         return true;
     }

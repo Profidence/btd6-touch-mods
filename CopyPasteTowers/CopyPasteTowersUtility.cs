@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using BTD_Mod_Helper;
+using BTD_Mod_Helper.Api;
 using BTD_Mod_Helper.Extensions;
 using HarmonyLib;
 using Il2CppAssets.Scripts;
@@ -71,6 +72,8 @@ public static class CopyPasteTowersUtility
         {
             mod.Call("OnTowerCopied", tower);
         }
+
+        if (clipboard.isPowerProTower) TowerModel_isPowerTower.Apply();
 
         targetType = tower.TargetType;
         lastDegree = tower.towerModel.isParagon ? tower.entity.GetBehavior<ParagonTower>()?.investmentInfo : null;
@@ -200,10 +203,24 @@ public static class CopyPasteTowersUtility
 
     private static TowerModel? lastCheckedPower;
 
-    [HarmonyPatch(typeof(TowerModel), nameof(TowerModel.isPowerTower), MethodType.Getter)]
+    /// <summary>
+    /// The game checks this for all kinds of towers, but it only matters here for copies of Power Pro towers. So this
+    /// isn't applied until one is copied.
+    /// </summary>
     internal static class TowerModel_isPowerTower
     {
-        [HarmonyPostfix]
+        private static bool applied;
+
+        internal static void Apply()
+        {
+            if (applied) return;
+            applied = true;
+
+            ModContent.GetInstance<CopyPasteTowersMod>().HarmonyInstance.Patch(
+                AccessTools.PropertyGetter(typeof(TowerModel), nameof(TowerModel.isPowerTower)),
+                postfix: new HarmonyMethod(typeof(TowerModel_isPowerTower), nameof(Postfix)));
+        }
+
         internal static void Postfix(TowerModel __instance)
         {
             if (overrideNonPower)

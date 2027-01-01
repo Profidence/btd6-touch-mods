@@ -162,7 +162,10 @@ public class SacrificeHelperUtility : IModSettings
                 CreateParagonStuff(theme);
             }
 
-            CreateTempleStuff(theme);
+            if (OldTempleSacrificeInfo)
+            {
+                CreateTempleStuff(theme);
+            }
         }
 
         private void CreateParagonStuff(BaseTSMTheme theme)
@@ -219,12 +222,16 @@ public class SacrificeHelperUtility : IModSettings
         {
             if (tower == null) return;
 
-            if (OldParagonSacrificeInfo)
+            // These aren't there if their setting was off when the menu was made
+            if (OldParagonSacrificeInfo && paragonStuff != null)
             {
                 UpdateParagonStuff(tower);
             }
 
-            UpdateTempleStuff(tower);
+            if (templeStuff != null)
+            {
+                UpdateTempleStuff(tower);
+            }
 
             UpdateExtraInfo();
         }
@@ -281,12 +288,15 @@ public class SacrificeHelperUtility : IModSettings
 
         private void UpdateExtraInfo()
         {
-            if (OldParagonSacrificeInfo)
+            if (OldParagonSacrificeInfo && extraParagonInfo != null)
             {
                 extraParagonInfo.SetActive(showingExtraParagonInfo);
             }
 
-            extraSacrificeInfo.SetActive(OldTempleSacrificeInfo && showingExtraTempleInfo);
+            if (extraSacrificeInfo != null)
+            {
+                extraSacrificeInfo.SetActive(OldTempleSacrificeInfo && showingExtraTempleInfo);
+            }
         }
 
         private static ModHelperText CreateInfoLine(ModHelperPanel parent, string id, string icon)

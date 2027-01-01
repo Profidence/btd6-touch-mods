@@ -18,7 +18,9 @@ public class InGameCharts : UsefulUtility
 
     public const string BarTexture = "MainBgPanelWhiteSmall";
 
-    public static readonly ModSettingInt ChartUpdateFPS = new(20)
+    // The PC version's default is 20, which is a lot for a phone. It has another name there, so that an already saved 20
+    // isn't used.
+    public static readonly ModSettingInt ChartUpdatesPerSecond = new(10)
     {
         displayName = "Chart Update FPS",
         description = "How many times each second will charts update their displays; will never exceed framerate.",

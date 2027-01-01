@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BTD_Mod_Helper.Api.Enums;
 using HarmonyLib;
 using Il2CppAssets.Scripts.Simulation;
@@ -29,9 +29,7 @@ public class BetterAutoStartUtility
 #if USEFUL_UTILITIES
     protected override bool DefaultEnabled => true;
 
-    public override string Description => "Makes the Auto Start setting visible on the Play button, " +
-                                          "and causes right clicking the play button to toggle Auto Start. " +
-                                          "Middle clicking the button will let you set an upcoming round to automatically disable auto start before.";
+    public override string Description => "Makes the Auto Start setting visible on the Play button.";
 
     private static bool IsEnabled => GetInstance<BetterAutoStart>().Enabled;
 
@@ -41,8 +39,6 @@ public class BetterAutoStartUtility
 
     private static Sprite GetSprite(string name) => ModContent.GetSprite<BetterAutoStartMod>(name);
 #endif
-
-    private static int turnOffOnRound = -1;
 
     private static void UpdateTextures(GoFastForwardToggle toggle, bool enabled)
     {
@@ -57,43 +53,6 @@ public class BetterAutoStartUtility
             toggle.goImage.GetComponent<Image>().SetSprite(VanillaSprites.GoBtn);
             toggle.fastForwardOffImage.GetComponent<Image>().SetSprite(VanillaSprites.FastForwardBtn);
             toggle.fastForwardOnImage.GetComponent<Image>().SetSprite(VanillaSprites.FastForwardGlowBtn);
-        }
-    }
-
-    [HarmonyPatch(typeof(Button), nameof(Button.OnPointerClick))]
-    internal class Button_OnPointerClick
-    {
-        [HarmonyPostfix]
-        internal static void Postfix(Button __instance, PointerEventData eventData)
-        {
-            if (InGame.instance == null ||
-                __instance.name != "FastFoward-Go" || // yes this is a real typo in the name
-                !IsEnabled) return;
-
-            switch (eventData.button)
-            {
-                case PointerEventData.InputButton.Right:
-                {
-                    var newValue = !InGame.instance.bridge.simulation.autoPlay;
-                    Game.instance.GetPlayerProfile().inGameSettings.autoPlay = newValue;
-                    InGame.instance.bridge.SetAutoPlay(newValue);
-                    break;
-                }
-                case PointerEventData.InputButton.Middle:
-                {
-                    Game.instance.GetPlayerProfile().inGameSettings.autoPlay = true;
-                    InGame.instance.bridge.SetAutoPlay(true);
-                    PopupScreen.instance.ShowSetValuePopup("Disable Auto Start on Round",
-                        "Auto Start will automatically disable just before the given round starts.",
-                        new Action<int>(r =>
-                        {
-                            turnOffOnRound = r - 1;
-                        }), InGame.Bridge.GetEndRound() + 1);
-
-                    break;
-                }
-            }
-
         }
     }
 
@@ -120,30 +79,6 @@ public class BetterAutoStartUtility
             {
                 UpdateTextures(ShopMenu.instance.goFFToggle, on);
             }
-        }
-    }
-
-    [HarmonyPatch(typeof(Simulation), nameof(Simulation.RoundEnd))]
-    internal static class Simulation_RoundEnd
-    {
-        [HarmonyPrefix]
-        internal static void Prefix(Simulation __instance, int round)
-        {
-            if (round + 1 == turnOffOnRound)
-            {
-                __instance.pauseAutoPlay = true;
-                turnOffOnRound = -1;
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(InGame), nameof(InGame.Quit))]
-    internal static class InGame_Quit
-    {
-        [HarmonyPostfix]
-        internal static void Postfix()
-        {
-            turnOffOnRound = -1;
         }
     }
 }

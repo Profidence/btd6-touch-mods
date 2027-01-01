@@ -74,6 +74,15 @@ internal static class TouchUI
     }
 
     /// <summary>
+    /// Mod Helper calls every one of its components every frame, for things that only some of them need. This turns that
+    /// off for an object and everything in it. They still work and look the same.
+    /// </summary>
+    public static void StopUpdates(Component part)
+    {
+        foreach (var component in part.GetComponentsInChildren<ModHelperComponent>(true)) component.enabled = false;
+    }
+
+    /// <summary>
     /// Whether the finger (or the mouse) is on something
     /// </summary>
     public static bool IsTouched(ModHelperComponent component)
@@ -149,6 +158,11 @@ internal sealed class StripItem
 
         var button = level.transform.Cast<RectTransform>();
         var y = map.InverseTransformPoint(button.TransformPoint(button.rect.center)).y;
+
+        // It's nearly always there already, and moving it can make the game redraw all of its menus
+        var current = map.InverseTransformPoint(Panel.transform.position);
+        if (Mathf.Abs(current.x - x) < 0.5f && Mathf.Abs(current.y - y) < 0.5f) return;
+
         Panel.transform.position = map.TransformPoint(new Vector3(x, y, 0));
     }
 }

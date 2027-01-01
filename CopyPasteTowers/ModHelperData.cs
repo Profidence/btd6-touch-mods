@@ -4,7 +4,7 @@ namespace CopyPasteTowers;
 public static class ModHelperData
 {
     public const string WorksOnVersion = "58.2";
-    public const string Version = "1.0.13";
+    public const string Version = "1.0.15";
     public const string Author = "doombubbles (edited by Claude)";
     public const string Name = "Copy/Paste Towers (Mobile)";
 

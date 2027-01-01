@@ -68,20 +68,38 @@ public class Meters : ModWindow, IModSettings
 
     public override bool DontAddToStartMenu => !InGameCharts.TowerMeters;
 
+    private static bool unfinished;
+
     public override void OnUpdate()
     {
-        if (TimeManager.gamePaused || TimeManager.inBetweenRounds) return;
+        var due = !TimeManager.gamePaused && !TimeManager.inBetweenRounds &&
+                  lastChartUpdate.AddMilliseconds(1000f / InGameCharts.ChartUpdatesPerSecond) < DateTimeOffset.Now;
+        if (!due && !unfinished) return;
 
-        if (lastChartUpdate.AddMilliseconds(1000f / InGameCharts.ChartUpdateFPS) < DateTimeOffset.Now)
+        var windows = ActiveWindows;
+        if (due)
         {
-            GetRealTimeData();
-            foreach (var window in ActiveWindows)
-            {
-                UpdateChartData(window);
-            }
             lastChartUpdate = DateTimeOffset.Now;
+
+            // Only the damage per second needs to know how much damage every tower had done before
+            if (windows.Any(window => window.GetComponent<MetersData>().StatType is DamagePerSecond))
+            {
+                GetRealTimeData();
+            }
+            else
+            {
+                DamageTimeData.Clear();
+            }
+        }
+
+        unfinished = false;
+        foreach (var window in windows)
+        {
+            UpdateChartData(window);
         }
     }
+
+    public override void StartMenuEntryClicked() => ChartWindows.Open(this);
 
     public override void ModifyWindow(ModHelperWindow window)
     {
@@ -157,7 +175,7 @@ public class Meters : ModWindow, IModSettings
 
         DamageTimeData.Enqueue((time, damage));
 
-        if (DamageTimeData.Count > InGameCharts.ChartUpdateFPS * InGameCharts.DPSAverageSeconds)
+        if (DamageTimeData.Count > InGameCharts.ChartUpdatesPerSecond * InGameCharts.DPSAverageSeconds)
         {
             DamageTimeData.Dequeue();
         }
@@ -222,6 +240,7 @@ public class Meters : ModWindow, IModSettings
         try
         {
             metersData.chart.UpdateBarsFromInfo(data);
+            unfinished |= metersData.chart.unfinished;
         }
         catch (Exception e)
         {
@@ -231,6 +250,8 @@ public class Meters : ModWindow, IModSettings
 
     public override bool SaveWindow(ModHelperWindow window, ref JObject saveData)
     {
+        if (ChartWindows.IsClosed(window)) return false;
+
         saveData = JObject.FromObject(window.GetComponent<MetersData>());
 
         return true;

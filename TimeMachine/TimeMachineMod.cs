@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO.Compression;
 using System.Linq;
@@ -73,6 +74,26 @@ public class TimeMachineMod : BloonsTD6Mod
         TypeNameHandling = TypeNameHandling.Objects,
     };
 
+    /// <summary>
+    /// The rounds that are still being saved, with the file that they go to
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, int> Saving = new();
+
+    public override void OnUpdate()
+    {
+        RoundSave.Update();
+        Timeline.Update();
+    }
+
+    /// <summary>
+    /// Call before using the saved files
+    /// </summary>
+    private static void FinishSaving()
+    {
+        RoundSave.FinishAll();
+        pendingSave.Wait();
+    }
+
     public static void CalcSize(ModHelperOption? option = null)
     {
         if (option != null) deleteOption = option;
@@ -99,7 +120,8 @@ public class TimeMachineMod : BloonsTD6Mod
     {
         try
         {
-            pendingSave.Wait();
+            FinishSaving();
+            known = ("", []);
             if (Directory.Exists(SavesFolder)) Directory.Delete(SavesFolder, true);
         }
         catch (Exception e)
@@ -131,7 +153,7 @@ public class TimeMachineMod : BloonsTD6Mod
             .OfIl2CppType<MapSaveDataModel>();
 
         var usedGameIds = allSavedMaps.Concat(onlineSaves ?? [])
-            .Select(mapSave => JsonConvert.SerializeObject(mapSave.gameId))
+            .Select(GetGameId)
             .ToHashSet();
 
         foreach (var directoryInfo in gameFolders.Where(directory => !usedGameIds.Contains(directory.Name)))
@@ -150,12 +172,37 @@ public class TimeMachineMod : BloonsTD6Mod
     }
 
     /// <summary>
+    /// Saves from older versions of the game don't have an id, and reading that causes an error instead of giving null
+    /// </summary>
+    private static string? GetGameId(MapSaveDataModel mapSave)
+    {
+        try
+        {
+            return JsonConvert.SerializeObject(mapSave.gameId);
+        }
+        catch (NullReferenceException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Allow boss position saving in Frontier boss matches
     /// </summary>
     internal static MapSaveDataModel? GetSaveModel(int highestCompletedRound)
     {
         var overrideFrontierBossSaving = false;
         var sim = InGame.Bridge.Simulation;
+
+        // The game has usually just made this same save for itself, and making another one takes a while
+        var (frame, round, id, made) = InGame_CreateCurrentMapSave.Last;
+        InGame_CreateCurrentMapSave.Last = default;
+        if (made != null && frame == Time.frameCount && round == highestCompletedRound &&
+            id == InGame.instance.MapDataSaveId && sim.model.subGameType != SubGameType.Frontier)
+        {
+            return made;
+        }
+
         if (sim.model.subGameType == SubGameType.Frontier &&
             sim.frontierBossManager is { IsBossGame: true })
         {
@@ -196,21 +243,18 @@ public class TimeMachineMod : BloonsTD6Mod
 
         if (saveModel == null) return;
 
-        if (InGame.Bridge.Simulation.analyticsTrackerSimManager?.AnalyticsTracker?.sessionInfo is { } session)
-        {
-            saveModel.metaData[AnalyticsSessionKey] = JsonConvert.SerializeObject(session, Settings);
-        }
-
-        var text = JsonConvert.SerializeObject(saveModel, Settings);
-
-        // The rest doesn't need the game, so the game doesn't have to wait for it at the end of every round
-        pendingSave = pendingSave.ContinueWith(_ => WriteSave(path, text));
+        var session = InGame.Bridge.Simulation.analyticsTrackerSimManager?.AnalyticsTracker?.sessionInfo;
+        Saving[path] = completedRound + 1;
+        if (Path.GetDirectoryName(path) == known.Folder) known.Rounds.Add(completedRound + 1);
+        // Writing the file doesn't need the game, so the game doesn't have to wait for it
+        RoundSave.Add(saveModel, session, text =>
+            pendingSave = pendingSave.ContinueWith(_ => WriteSave(path, text)));
     }
 
     /// <summary>
     /// Writes to a temporary file first, so that a save is never left half written if the game gets closed
     /// </summary>
-    private static void WriteSave(string path, string text)
+    private static void WriteSave(string path, List<string> text)
     {
         try
         {
@@ -220,13 +264,17 @@ public class TimeMachineMod : BloonsTD6Mod
             using (var file = File.Create(temporary))
             using (var zlibStream = new ZLibStream(file, CompressionMode.Compress))
             {
-                zlibStream.Write(Encoding.UTF8.GetBytes(text));
+                zlibStream.Write(Encoding.UTF8.GetBytes(string.Concat(text)));
             }
             File.Move(temporary, path, true);
         }
         catch (Exception e)
         {
             ModHelper.Warning<TimeMachineMod>(e);
+        }
+        finally
+        {
+            Saving.TryRemove(path, out _);
         }
     }
 
@@ -250,6 +298,7 @@ public class TimeMachineMod : BloonsTD6Mod
 
         if (saveModel == null)
         {
+            known = ("", []);
             PopupScreen.instance.SafelyQueue(screen =>
                 screen.ShowOkPopup($"The save for round {round} is missing or damaged, so it can't be loaded."));
             return;
@@ -260,7 +309,7 @@ public class TimeMachineMod : BloonsTD6Mod
 
     private static MapSaveDataModel? ReadSave(string file)
     {
-        pendingSave.Wait();
+        FinishSaving();
 
         string text;
         if (File.Exists(file))
@@ -344,91 +393,49 @@ public class TimeMachineMod : BloonsTD6Mod
     public static string FilePathFor(string gameId, int round) =>
         Path.Combine(SavesFolder, gameId, round.ToString());
 
+    /// <summary>
+    /// The saved rounds of the current game. Looking in the folder takes a moment, so that's only done once for a game.
+    /// </summary>
+    private static (string Folder, SortedSet<int> Rounds) known = ("", []);
+
+    /// <summary>
+    /// Includes the rounds that are still being saved. Loading one of them waits for it, but showing the list doesn't.
+    /// </summary>
     public static List<int> GetRounds()
     {
-        pendingSave.Wait();
+        var folder = Path.Combine(SavesFolder, CurrentTimeMachineID);
+        if (known.Folder != folder)
+        {
+            var rounds = new SortedSet<int>(Saving.ToArray()
+                .Where(saving => Path.GetDirectoryName(saving.Key) == folder)
+                .Select(saving => saving.Value));
 
-        var folder = new DirectoryInfo(Path.Combine(SavesFolder, CurrentTimeMachineID));
+            if (Directory.Exists(folder))
+            {
+                foreach (var file in Directory.GetFiles(folder))
+                {
+                    if (int.TryParse(Path.GetFileNameWithoutExtension(file), out var round) && round != 0) rounds.Add(round);
+                }
+            }
+            known = (folder, rounds);
+        }
 
-        if (!folder.Exists) return [];
-
-        return folder.GetFiles()
-            .Select(fileInfo =>
-                int.TryParse(Path.GetFileNameWithoutExtension(fileInfo.Name), out var round) ? round : 0)
-            .Where(i => i != 0).OrderBy(i => i).ToList();
+        return known.Rounds.ToList();
     }
 
     /// <summary>
-    /// Creates the list of saved rounds, in the free space right of a screen's main panel
+    /// Asks whether to go back to a saved round
     /// </summary>
-    /// <param name="mainPanel"></param>
-    /// <param name="yOffset"></param>
-    public static void CreateTimelineUI(GameObject mainPanel, int yOffset = 0)
-    {
-        const float size = 200;
-        const float gap = 20;
-        const float height = 1840;
-        const float mainPanelEdge = 1250;
-
-        var rounds = GetRounds();
-        if (!rounds.Any()) return;
-
-        var old = mainPanel.transform.Find("TimeMachine");
-        if (old != null) UnityEngine.Object.Destroy(old.gameObject);
-
-        // These screens are 2160 units high, however wide the phone is, and the main panel is in the middle
-        var free = 1080f * Screen.width / Screen.height - mainPanelEdge;
-        var columns = Math.Clamp((int) ((free - 100) / (size + gap)), 1, 4);
-        var rowWidth = columns * (size + gap) - gap;
-        var width = rowWidth + 80;
-
-        var panel = mainPanel.AddModHelperPanel(
-            new Info("TimeMachine", mainPanelEdge + free / 2, yOffset - 130, width, height),
-            VanillaSprites.MainBgPanelHematite);
-        panel.AddImage(new Info("Icon", 110 - width / 2, height / 2 - 95, 150), VanillaSprites.StopWatch);
-        panel.AddText(new Info("Title", 80, height / 2 - 95, width - 230, 120), "Time Machine", 80).EnableAutoSizing(80);
-
-        var scroll = panel.AddScrollPanel(new Info("Rounds", 0, -75, width - 40, height - 190),
-            RectTransform.Axis.Vertical, VanillaSprites.BrownInsertPanel, gap, 20);
-
-        var currentRound = InGame.instance.bridge.GetCurrentRound();
-        ModHelperPanel? row = null;
-        for (var i = 0; i < rounds.Count; i++)
-        {
-            if (i % columns == 0)
-            {
-                row = scroll.ScrollContent.AddPanel(new Info($"Row{i / columns}", rowWidth, size), null,
-                    RectTransform.Axis.Horizontal, gap);
-            }
-            AddRoundButton(row!, rounds[i], currentRound, size);
-        }
-
-        // Start at the current round
-        var rows = (rounds.Count - 1) / columns;
-        var currentRow = Math.Max(0, rounds.FindLastIndex(r => r <= currentRound)) / columns;
-        scroll.ScrollRect.verticalNormalizedPosition = rows == 0 ? 1 : 1 - currentRow / (float) rows;
-    }
-
-    private static void AddRoundButton(ModHelperPanel row, int round, int currentRound, float size)
+    internal static void AskToLoad(int round, int currentRound)
     {
         var message =
             $"Travel back {(round > currentRound ? "(to the future!)" : "to")} when you finished round {round}?\n" +
             $"Round {round + 1} will be about to start.";
 
-        var image = round == currentRound ? VanillaSprites.YellowBtn : VanillaSprites.BrightBlueBtn;
-
-        var btn = row.AddButton(
-            new Info($"Btn{round}", size), image,
-            new Action(() =>
-            {
-                MenuManager.instance.buttonClick3Sound.Play("ClickSounds");
-                PopupScreen.instance.SafelyQueue(screen =>
-                    screen.ShowPopup(PopupScreen.Placement.menuCenter, "Time Machine", message,
-                        new Action(() => LoadRound(round)), "Yes", null, "No",
-                        Popup.TransitionAnim.Scale, PopupScreen.BackGround.Grey));
-            })
-        );
-
-        btn.AddText(new Info("Text", InfoPreset.FillParent), round.ToString(), 100);
+        MenuManager.instance.buttonClick3Sound.Play("ClickSounds");
+        PopupScreen.instance.SafelyQueue(screen =>
+            screen.ShowPopup(PopupScreen.Placement.menuCenter, "Time Machine", message,
+                new Action(() => LoadRound(round)), "Yes", null, "No",
+                Popup.TransitionAnim.Scale, PopupScreen.BackGround.Grey));
     }
 }

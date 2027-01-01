@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using BTD_Mod_Helper.Api.Components;
 using Il2CppInterop.Runtime.Attributes;
@@ -12,7 +13,10 @@ public class IconsBarChart(IntPtr ptr) : BarChart(ptr)
 {
     public override Bar CreateBar() => IconsBar.Create(barHeight);
 
+    private const double MaxIconMilliseconds = 4;
+
     private int framesToRefresh;
+    private bool iconsUnfinished;
     private int lastFrame;
     private Vector2 lastScroll;
     private Vector2 lastSize;
@@ -31,14 +35,19 @@ public class IconsBarChart(IntPtr ptr) : BarChart(ptr)
         lastSize = size;
         lastFrame = frame;
 
-        if (framesToRefresh == 0) return;
-        framesToRefresh--;
+        if (framesToRefresh > 0)
+        {
+            framesToRefresh--;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(ScrollContent);
+        }
+        else if (!iconsUnfinished) return;
 
-        LayoutRebuilder.ForceRebuildLayoutImmediate(ScrollContent);
-
+        // Making icons and changing their pictures is the slowest part, so what takes too long is left for the next frame
+        iconsUnfinished = false;
+        var time = Stopwatch.StartNew();
         foreach (var iconsBar in activeBars.Values().OfIl2CppType<IconsBar>())
         {
-            iconsBar.Refresh();
+            if (!iconsBar.Refresh(() => time.Elapsed.TotalMilliseconds < MaxIconMilliseconds)) iconsUnfinished = true;
         }
     }
 

@@ -4,7 +4,7 @@ namespace FasterForward;
 public static class ModHelperData
 {
     public const string WorksOnVersion = "58.2";
-    public const string Version = "1.1.6";
+    public const string Version = "1.1.9";
     public const string Author = "doombubbles (edited by Claude)";
     public const string Name = "Faster Forward (Mobile)";
 

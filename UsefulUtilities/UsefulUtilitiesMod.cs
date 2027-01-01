@@ -84,12 +84,14 @@ public class UsefulUtilitiesMod : BloonsTD6Mod
     public override void OnMatchStart()
     {
         Meters.ClearData();
+        Bloons.ClearData();
         UpgradeQueueing.QueuedUpgrades.Clear();
     }
 
     public override void OnGameObjectsReset()
     {
         Meters.ClearData();
+        Bloons.ClearData();
         UpgradeQueueing.QueuedUpgrades.Clear();
     }
 

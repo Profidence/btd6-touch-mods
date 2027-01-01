@@ -123,23 +123,6 @@ public class UpgradeQueueing : UsefulUtility
 
         if (delay > 0) delay -= Time.unscaledDeltaTime;
 
-        // Make upgrade hotkeys work with queueing with Shift
-        if ((Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) &&
-            TowerSelectionMenu.instance?.selectedTower != null)
-        {
-            var hotkeys = InGame.instance.hotkeys;
-            var pathHotkeys = new[]
-                { hotkeys.upgradePath1Hotkey, hotkeys.upgradePath2Hotkey, hotkeys.upgradePath3Hotkey };
-            for (var i = 0; i < pathHotkeys.Length; i++)
-            {
-                var hotkey = pathHotkeys[i];
-                if (Input.GetKeyDown(hotkey.boundPath.GetKeyCode()))
-                {
-                    TowerSelectionMenu.instance.UpgradeTower(i);
-                }
-            }
-        }
-
         if (QueuedUpgrades.Count == 0)
         {
             processingUpgrade = false;

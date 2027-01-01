@@ -43,10 +43,11 @@ public class UnFastForwardOnDanger : ToggleableUtility
         [HarmonyPostfix]
         internal static void Postfix(Simulation __instance)
         {
-            if (!GetInstance<UnFastForwardOnDanger>().Enabled || Input.GetKey(KeyCode.Space)) return;
+            if (!GetInstance<UnFastForwardOnDanger>().Enabled) return;
             cooldown--;
             if (cooldown > 0) return;
-            cooldown = 0;
+            // Ten times a second in game time is enough, and looking at every Bloon takes a while in late rounds
+            cooldown = 6;
 
             CheckBloons(__instance);
         }

@@ -77,6 +77,7 @@ public class InGameHeroSwitchMod : BloonsTD6Mod
             icon = menuButton.AddImage(new Info("Icon", 0, 26, 200), VanillaSprites.AllHeroesIcon);
             label = menuButton.AddText(new Info("Text", 0, -66, 236, 110), "", 48).SetExactText("Change\nHero");
             label.Text.lineSpacing = 0;
+            TouchUI.StopUpdates(Strip.Panel!);
             shown = null;
         }
 

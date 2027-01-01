@@ -1,5 +1,8 @@
 using System;
+using System.Diagnostics;
+using Il2CppAssets.Scripts.Simulation;
 using Il2CppAssets.Scripts.Unity;
+using Il2CppAssets.Scripts.Unity.Bridge;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame;
 using Il2CppAssets.Scripts.Unity.UI_New.InGame.RightMenu;
 using Il2CppAssets.Scripts.Unity.UI_New.Popups;
@@ -54,6 +57,23 @@ public class FasterForwardMod : BloonsTD6Mod
         max = 100
     };
 
+    public static readonly ModSettingBool StaySmooth = new(true)
+    {
+        description = "Slows fast forward down by itself while your device can't keep up with it, instead of lagging. " +
+                      "Turn it off to always use the full speed.",
+        button = true
+    };
+
+    // How much of a frame can be spent on playing the match itself. At 60 FPS a whole frame is about 17.
+    private const double MaxMilliseconds = 14;
+    // The game's normal fast forward
+    private const double SlowestSpeed = 3;
+
+    private static double chosenSpeed = TimeHelper.OverrideFastForwardTimeScale;
+    private static double averageMilliseconds;
+    private static long simulatedTicks;
+    private static string? titleShown;
+
     private static readonly ModSettingInt[] Speeds = [Speed1, Speed2, Speed3, Speed4];
     private static readonly ModHelperButton[] SpeedButtons = new ModHelperButton[4];
     private static readonly ModHelperText[] SpeedTexts = new ModHelperText[4];
@@ -65,6 +85,8 @@ public class FasterForwardMod : BloonsTD6Mod
 
     public override void OnUpdate() => TouchUI.Update(() =>
     {
+        KeepSmooth();
+
         // A tap anywhere else closes the menu
         if (menu != null && menu.gameObject.activeSelf && Input.GetMouseButtonDown(0) &&
             !IsTouched(menu) && !IsTouched(menuButton!))
@@ -86,6 +108,33 @@ public class FasterForwardMod : BloonsTD6Mod
             canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera);
     }
 
+    /// <summary>
+    /// At 25x the game has to play 25 frames for every one that it shows. If that takes too long, the next ones have even
+    /// more to catch up on. So this lowers the speed until it fits, and raises it again when there's time left.
+    /// </summary>
+    private static void KeepSmooth()
+    {
+        var milliseconds = simulatedTicks * 1000.0 / Stopwatch.Frequency;
+        simulatedTicks = 0;
+
+        if (!StaySmooth || chosenSpeed <= SlowestSpeed)
+        {
+            TimeHelper.OverrideFastForwardTimeScale = chosenSpeed;
+            return;
+        }
+
+        if (!TimeManager.FastForwardActive || TimeManager.inBetweenRounds || TimeManager.gamePaused ||
+            milliseconds <= 0) return;
+
+        averageMilliseconds += (milliseconds - averageMilliseconds) * 0.25;
+        if (averageMilliseconds is > MaxMilliseconds * 0.8 and <= MaxMilliseconds) return;
+
+        // Goes down quickly and up more slowly
+        var change = Math.Clamp(MaxMilliseconds / averageMilliseconds, 0.85, 1.04);
+        TimeHelper.OverrideFastForwardTimeScale =
+            Math.Clamp(TimeHelper.OverrideFastForwardTimeScale * change, SlowestSpeed, chosenSpeed);
+    }
+
     private static void CreateMenu()
     {
         if (Strip.Panel != null) Strip.Panel.DeleteObject();
@@ -94,11 +143,13 @@ public class FasterForwardMod : BloonsTD6Mod
         menuButton = Strip.Create("FasterForward").AddButton(new Info("Button", 270), VanillaSprites.BrightBlueBtn,
             new Action(() => TouchUI.Press(ToggleMenu)));
         menuButton.AddImage(new Info("Icon", 210), ModContent.GetTextureGUID<FasterForwardMod>("Icon"));
+        TouchUI.StopUpdates(Strip.Panel!);
 
         var bottomRight = new Vector2(1, 0);
         menu = ModHelperPanel.Create(new Info("FasterForwardMenu", 0, 0, 1600, 460, bottomRight, bottomRight),
             VanillaSprites.MainBGPanelBlue);
         title = menu.AddText(new Info("Title", 0, 130, 1500, 110), "", 80);
+        titleShown = null;
         for (var i = 0; i < Speeds.Length; i++)
         {
             var speed = Speeds[i];
@@ -136,8 +187,10 @@ public class FasterForwardMod : BloonsTD6Mod
 
     private static void RefreshMenu()
     {
-        var current = TimeHelper.OverrideFastForwardTimeScale;
-        title?.SetText($"Fast Forward: {current:0.##}x");
+        var current = chosenSpeed;
+        var actual = TimeHelper.OverrideFastForwardTimeScale;
+        var text = $"Fast Forward: {current:0.##}x" + (actual < current * 0.9 ? $" (now {actual:0}x)" : "");
+        if (text != titleShown) title?.SetText(titleShown = text);
         for (var i = 0; i < Speeds.Length; i++)
         {
             // The speeds can be changed in the mod's settings during a match
@@ -155,10 +208,25 @@ public class FasterForwardMod : BloonsTD6Mod
     {
         PopupScreen.instance.ShowSetValuePopup("Custom Fast Forward Speed",
             "Sets the Fast Forward speed to the specified value",
-            new Action<int>(s => SetSpeed(Mathf.Clamp(s, 1, 100))), (int) TimeHelper.OverrideFastForwardTimeScale);
+            new Action<int>(s => SetSpeed(Mathf.Clamp(s, 1, 100))), (int) chosenSpeed);
     }
 
-    public static void SetSpeed(double speed) => TimeHelper.OverrideFastForwardTimeScale = speed;
+    public static void SetSpeed(double speed) => TimeHelper.OverrideFastForwardTimeScale = chosenSpeed = speed;
+
+    /// <summary>
+    /// Measures how long the game takes to play the match in a frame
+    /// </summary>
+    [HarmonyPatch(typeof(UnityToSimulation), nameof(UnityToSimulation.Simulate))]
+    internal static class UnityToSimulation_Simulate
+    {
+        private static long started;
+
+        [HarmonyPrefix]
+        internal static void Prefix() => started = Stopwatch.GetTimestamp();
+
+        [HarmonyPostfix]
+        internal static void Postfix() => simulatedTicks += Stopwatch.GetTimestamp() - started;
+    }
 
     /// <summary>
     /// Make upgrade popup time not take longer at higher game speeds
